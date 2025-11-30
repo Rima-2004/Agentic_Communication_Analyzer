@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Miscommunication Detector</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <link rel="stylesheet" href="/static/style.css" />
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  </head>
+
+  <body>
+    <div class="bg-orbit"></div>
+    <div class="bg-orbit second"></div>
+
+    <div class="app-container fade-in">
+      <header class="slide-down">
+        <h1>Agentic Communication Analyzer</h1>
+        <p class="subtitle">
+          AI-Powered Miscommunication, Tone & Writing Detector
+        </p>
+      </header>
+
+      <!-- AGENT SELECTION -->
+      <section class="tools-section card-float">
+        <h2>Miscommunication Detector</h2>
+        <p class="tools-subtitle">
+          Click any analysis type below to run that task.
+        </p>
+
+        <div class="tools-grid" id="task-buttons">
+          <div class="tool-card task-btn" data-task="miscommunication">
+            <h3>Miscommunication Agent</h3>
+            <p class="tool-text">
+              Detect ambiguity, tone issues & unclear meaning.
+            </p>
+          </div>
+
+          <div class="tool-card task-btn" data-task="sentiment">
+            <h3>Sentiment Agent</h3>
+            <p class="tool-text">
+              Emotion & sentiment classification with graph.
+            </p>
+          </div>
+
+          <div class="tool-card task-btn" data-task="grammar">
+            <h3>Grammar Agent</h3>
+            <p class="tool-text">Correct writing flaws & improve clarity.</p>
+          </div>
+
+          <div class="tool-card task-btn" data-task="context">
+            <h3>Context Inspector</h3>
+            <p class="tool-text">
+              Detect missing information or unclear intent.
+            </p>
+          </div>
+
+          <div class="tool-card task-btn" data-task="reply">
+            <h3>Suggested Reply Agent</h3>
+            <p class="tool-text">
+              Generate a clean, neutral, professional reply.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- MESSAGE INPUT -->
+      <section class="form-section card-float delay-1">
+        <h2>Analyze Your Message</h2>
+
+        <p
+          id="selected-task"
+          style="color: #facc15; font-weight: 600; margin-bottom: 8px"
+        >
+          Selected Task: <span id="task-label">None</span>
+        </p>
+
+        <form id="clarity-form">
+          <div class="form-group full-width">
+            <label for="message">Message</label>
+            <textarea
+              id="message"
+              rows="5"
+              placeholder="Write your message here..."
+            ></textarea>
+          </div>
+
+          <button type="submit" id="submit-btn" class="btn-gradient">
+            <span class="btn-text">Analyze</span>
+          </button>
+        </form>
+      </section>
+
+      <!-- RESULTS -->
+      <section class="result-section card-float delay-1 hidden">
+        <h2>AI Analysis</h2>
+
+        <div id="loader" class="loader hidden">
+          <div class="loader-bar"></div>
+          <p>Analyzing message...</p>
+        </div>
+
+        <div id="sentiment-wrapper" class="hidden">
+          <h3>Sentiment & Emotion Graph</h3>
+          <canvas id="sentimentChart" height="120"></canvas>
+        </div>
+
+        <div id="error" class="error hidden"></div>
+        <div id="report" class="report-box"></div>
+
+        <!-- Sentiment Graph -->
+        <div
+          id="sentiment-wrapper"
+          class="card-float delay-1 hidden"
+          style="margin-top: 20px"
+        >
+          <h3>Sentiment & Emotions</h3>
+          <canvas id="sentimentChart" height="160"></canvas>
+        </div>
+      </section>
+    </div>
+
+    <!-- SCRIPT -->
+    <script>
+      let selectedTask = null;
+      let chartInstance = null;
+
+      // TASK BUTTONS
+      const taskButtons = document.querySelectorAll(".task-btn");
+      const taskLabel = document.getElementById("task-label");
+
+      taskButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          taskButtons.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+
+          selectedTask = btn.getAttribute("data-task");
+          taskLabel.textContent = btn.querySelector("h3").innerText;
+
+          document.querySelector(".form-section").scrollIntoView({
+            behavior: "smooth",
+          });
+        });
+      });
+
+      // SENTIMENT GRAPH
+      function renderSentimentChart(sentiment) {
+        const wrap = document.getElementById("sentiment-wrapper");
+        const ctx = document.getElementById("sentimentChart").getContext("2d");
+
+        if (!sentiment || !sentiment.emotion_scores) {
+          wrap.classList.add("hidden");
+          return;
+        }
+
+        const labels = Object.keys(sentiment.emotion_scores);
+        const dataVals = labels.map(
+          (k) => Number(sentiment.emotion_scores[k]) || 0
+        );
+
+        if (chartInstance) chartInstance.destroy();
+
+        chartInstance = new Chart(ctx, {
+          type: "bar",
+          data: {
+            labels,
+            datasets: [
+              {
+                label: "Emotion Intensity",
+                data: dataVals,
+                backgroundColor: "#4F8EF7", // SIMPLE BLUE
+                borderColor: "#1E3A8A",
+                borderWidth: 1,
+              },
+            ],
+          },
+          options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: {
+                min: 0,
+                max: 1,
+                ticks: { stepSize: 0.2, color: "#ffffff" },
+              },
+              x: { ticks: { color: "#ffffff" } },
+            },
+          },
+        });
+
+        wrap.classList.remove("hidden");
+      }
+
+      // FORM LOGIC
+      const form = document.getElementById("clarity-form");
+      const loader = document.getElementById("loader");
+      const reportBox = document.getElementById("report");
+      const errorBox = document.getElementById("error");
+      const resultSection = document.querySelector(".result-section");
+      const submitBtn = document.getElementById("submit-btn");
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+
+        const message = document.getElementById("message").value.trim();
+
+        if (!selectedTask) {
+          errorBox.textContent = "Please click an analysis task first.";
+          errorBox.classList.remove("hidden");
+          return;
+        }
+
+        if (!message) {
+          errorBox.textContent = "Message cannot be empty.";
+          errorBox.classList.remove("hidden");
+          return;
+        }
+
+        loader.classList.remove("hidden");
+        reportBox.innerHTML = "";
+        submitBtn.disabled = true;
+        errorBox.classList.add("hidden");
+
+        try {
+          const res = await fetch("/api/miscommunication", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: message }),
+          });
+
+          const data = await res.json();
+
+          loader.classList.add("hidden");
+          submitBtn.disabled = false;
+          resultSection.classList.remove("hidden");
+
+          // Show matching section only
+          let output = "";
+
+          if (selectedTask === "miscommunication") {
+            output = data.sections.miscommunication;
+            document
+              .getElementById("sentiment-wrapper")
+              .classList.add("hidden");
+          }
+
+          if (selectedTask === "sentiment") {
+            output =
+              "<h3>Overall Sentiment: " +
+              data.sentiment.sentiment_label.toUpperCase() +
+              "</h3>";
+            renderSentimentChart(data.sentiment);
+          }
+
+          if (selectedTask === "grammar") {
+            output = data.sections.grammar;
+            document
+              .getElementById("sentiment-wrapper")
+              .classList.add("hidden");
+          }
+
+          if (selectedTask === "context") {
+            output = data.sections.context;
+            document
+              .getElementById("sentiment-wrapper")
+              .classList.add("hidden");
+          }
+
+          if (selectedTask === "reply") {
+            output =
+              "<h3>Suggested Reply:</h3><pre>" +
+              data.sections.suggested_reply +
+              "</pre>";
+            document
+              .getElementById("sentiment-wrapper")
+              .classList.add("hidden");
+          }
+
+          reportBox.innerHTML = output;
+        } catch (err) {
+          loader.classList.add("hidden");
+          errorBox.textContent = err.message;
+          errorBox.classList.remove("hidden");
+        }
+      });
+    </script>
+  </body>
+</html>
